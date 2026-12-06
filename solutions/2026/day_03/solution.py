@@ -13,61 +13,37 @@ sin_a = math.sin(angle)
 
 import math
 
-def rotate_grid(grid, angle=45):
-    """Rotate a discrete (y, x) grid counterclockwise."""
 
-    angle = math.radians(angle)
-    cos_a = math.cos(angle)
-    sin_a = math.sin(angle)
-
-    # Determine the original grid boundaries.
-    ys = [p[0] for p in grid]
-    xs = [p[1] for p in grid]
-
-    min_y, max_y = min(ys), max(ys)
-    min_x, max_x = min(xs), max(xs)
-
-    # Center of the original grid.
-    cy = (min_y + max_y) / 2
-    cx = (min_x + max_x) / 2
-
-    # Rotate the four corners to determine output boundaries.
-    corners = [
-        (min_y, min_x), (min_y, max_x),
-        (max_y, min_x), (max_y, max_x)
+def find_squares(grid):
+    points = [
+        (y, x) for (y, x), value in grid.items()
+        if value == '#'
     ]
 
-    rotated_corners = [
-        (
-            cy + (y - cy) * cos_a + (x - cx) * sin_a,
-            cx - (y - cy) * sin_a + (x - cx) * cos_a
-        )
-        for y, x in corners
-    ]
+    point_set = set(points)
+    squares = set()
 
-    out_min_y = math.floor(min(p[0] for p in rotated_corners))
-    out_max_y = math.ceil(max(p[0] for p in rotated_corners))
-    out_min_x = math.floor(min(p[1] for p in rotated_corners))
-    out_max_x = math.ceil(max(p[1] for p in rotated_corners))
+    for i, (y1, x1) in enumerate(points):
+        for j in range(i + 1, len(points)):
+            y2, x2 = points[j]
 
-    # Inverse-map each output cell to its nearest source cell.
-    rotated = {}
+            # Vector representing one side of the square
+            dy = y2 - y1
+            dx = x2 - x1
 
-    for y in range(out_min_y, out_max_y + 1):
-        for x in range(out_min_x, out_max_x + 1):
+            # Try finding 3rd and 4th corners with lines in two perpendicular directions
+            for py, px in ((-dx, dy), (dx, -dy)):
 
-            dy = y - cy
-            dx = x - cx
+                # Calculate the other two corners
+                c = (y2 + py, x2 + px)
+                d = (y1 + py, x1 + px)
 
-            # Inverse rotation.
-            src_y = round(cy + dy * cos_a - dx * sin_a)
-            src_x = round(cx + dy * sin_a + dx * cos_a)
+                if c in point_set and d in point_set:
+                    squares.add(
+                        tuple(sorted(((y1, x1), (y2, x2), c, d)))
+                    )
 
-            if (src_y, src_x) in grid:
-                rotated[(y, x)] = grid[(src_y, src_x)]
-
-    return rotated
-
+    return squares
 
 class Solution(StrSplitSolution):
     _year = 2026
@@ -91,12 +67,30 @@ class Solution(StrSplitSolution):
 
         return len(self.straight_squares)
 
-    # # @answer(1234)
+    @answer(1794)
     def part_2(self) -> int:
-        # trees = dict(filter(lambda x: x[1] == "#", parse_grid(self.input).items())).keys()
-        # print(trees)
-        pass
+        all_trees = set()
+        trees = dict(filter(lambda x: x[1] == "#", parse_grid(self.input).items())).keys()
+        for a in trees:
+            for b in trees:
+                if a == b:
+                    continue
+                for c in trees:
+                    if c == a or c == b:
+                        continue
+                    (dy1, dx1) = (b[0] - a[0], b[1] - a[1])
+                    (dy2, dx2) = (c[0] - b[0], c[1] - b[1])
+                    if dy1*dy2 + dx1*dx2 != 0:
+                        continue
+                    if dx1*dx1 + dy1*dy1 != dx2*dx2 + dy2*dy2:
+                        continue
+                    d = (a[0] + c[0] - b[0], a[1] + c[1] - b[1])
+                    if d in trees:
+                        all_trees.add(frozenset([a, b, c, d]))
+        print(all_trees)
+        return len(all_trees)
 
-    # # @answer((352, 4567))
-    # def solve(self) -> tuple[int, int]:
-    #     # pass
+    @answer((352, 1794))
+    def solve(self) -> tuple[int, int]:
+        # Chat GPT found O(n**2) solution for part 2 vice O(n**3) brute force
+        return self.part_1(), len(find_squares(self.grid))
